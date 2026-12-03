@@ -5,6 +5,7 @@ import {
 	setParametersForTriggeringUpdateWorkflowOnActorTemplates,
 	supportedNodeVersions,
 } from '../../shared/constants.ts';
+import { resolveCrawleeVersionForApify } from '../../shared/crawlee.ts';
 import { fetchPackageVersions } from '../../shared/npm.ts';
 import { fetchNodeRuntimeVersions } from '../../shared/runtime-versions.ts';
 
@@ -12,8 +13,8 @@ const apifyVersions = await fetchPackageVersions('apify');
 const crawleeVersions = await fetchPackageVersions('crawlee');
 const nodeRuntimeVersions = await fetchNodeRuntimeVersions(supportedNodeVersions);
 
-let latestCrawleeVersion = crawleeVersions.at(-1)!;
 let latestApifyVersion = apifyVersions.at(-1)!;
+let latestCrawleeVersion = await resolveCrawleeVersionForApify(latestApifyVersion, crawleeVersions);
 
 console.error('Latest crawlee version:', latestCrawleeVersion);
 console.error('Latest apify version:', latestApifyVersion);
