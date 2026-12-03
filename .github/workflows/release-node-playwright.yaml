@@ -159,6 +159,8 @@ jobs:
       - name: Set default inputs if event is workflow_dispatch or repository_dispatch
         if: github.event_name == 'workflow_dispatch' || github.event_name == 'repository_dispatch'
         run: |
+          # Release dispatches (e.g. crawlee's release workflow) send no release_tag, so they rebuild `latest`
+          if [[ -z "$RELEASE_TAG" ]]; then echo "RELEASE_TAG=latest" >> $GITHUB_ENV; fi
           if [[ -z "$APIFY_VERSION" ]]; then echo "APIFY_VERSION=${{ matrix.apify-version }}" >> $GITHUB_ENV; fi
           if [[ -z "$CRAWLEE_VERSION" ]]; then echo "CRAWLEE_VERSION=${{ matrix.crawlee-version }}" >> $GITHUB_ENV; fi
 
