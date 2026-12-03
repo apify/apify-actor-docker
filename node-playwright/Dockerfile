@@ -153,9 +153,9 @@ RUN if [ "$SLIM" = "1" ]; then mv package.slim.json package.json; else rm packag
 
 # Install default dependencies, print versions of everything
 RUN npm --quiet set progress=false \
-    && npm install --omit=dev --omit=optional --no-package-lock --prefer-online \
+    && npm install --omit=dev --no-package-lock --prefer-online \
     && echo "Installed NPM packages:" \
-    && (npm list --omit=dev --omit=optional || true) \
+    && (npm list --omit=dev || true) \
     && echo "Node.js version:" \
     && node --version \
     && echo "NPM version:" \

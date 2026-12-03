@@ -146,10 +146,10 @@ RUN npm --quiet set progress=false \
     # Load system certificates from the browser's own library directory.
     && ln -sf "$(ls -d /usr/lib/*-linux-gnu)/pkcs11/p11-kit-trust.so" "$(dirname "$CAMOUFOX_BINARY")/libnssckbi.so" \
     \
-    && npm install --omit=dev --omit=optional --no-package-lock --prefer-online \
+    && npm install --omit=dev --no-package-lock --prefer-online \
     && npm install --no-package-lock --prefer-online --no-save impit@latest \
     && echo "Installed NPM packages:" \
-    && (npm list --omit=dev --omit=optional || true) \
+    && (npm list --omit=dev || true) \
     && echo "Node.js version:" \
     && node --version \
     && echo "NPM version:" \
