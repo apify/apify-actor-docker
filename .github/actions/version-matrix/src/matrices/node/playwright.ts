@@ -12,6 +12,7 @@ import {
 	shouldUseLastFive,
 	supportedNodeVersions,
 } from '../../shared/constants.ts';
+import { resolveCrawleeVersionForApify } from '../../shared/crawlee.ts';
 import { fetchPackageVersions } from '../../shared/npm.ts';
 import { fetchNodeRuntimeVersions } from '../../shared/runtime-versions.ts';
 
@@ -28,7 +29,7 @@ if (!shouldUseLastFive) {
 const latestFivePlaywrightVersions = playwrightVersions.slice(shouldUseLastFive ? -5 : -1);
 const latestPlaywrightVersion = latestFivePlaywrightVersions.at(-1)!;
 let latestApifyVersion = apifyVersions.at(-1)!;
-let latestCrawleeVersion = crawleeVersions.at(-1)!;
+let latestCrawleeVersion = await resolveCrawleeVersionForApify(latestApifyVersion, crawleeVersions);
 let latestCamoufoxVersion = camoufoxVersions.at(-1)!;
 
 // Camoufox does not support every Playwright release, so its images are built with the newest Playwright versions it
