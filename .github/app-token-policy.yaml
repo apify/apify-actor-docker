@@ -1,0 +1,123 @@
+# Which workflows may get GitHub App tokens for this repository through apify/actions/get-github-app-token.
+# Read from the default branch by https://github.com/apify/github-app-oidc-server, see its README for the format.
+# apify-open-source-release-bot has no organization permissions, but every rule still lists explicit `permissions`.
+version: 1
+apps:
+  apify-open-source-release-bot:
+    # The image workflows commit the updated version matrix cache to master. Their pull request runs get no token.
+    - workflow: .github/workflows/release-node.yaml
+      refs:
+        - refs/heads/master
+      environments:
+        - automation
+      events:
+        - workflow_dispatch
+        - repository_dispatch
+        - schedule
+      permissions:
+        contents: write
+    - workflow: .github/workflows/release-node-playwright.yaml
+      refs:
+        - refs/heads/master
+      environments:
+        - automation
+      events:
+        - workflow_dispatch
+        - repository_dispatch
+        - schedule
+      permissions:
+        contents: write
+    - workflow: .github/workflows/release-node-puppeteer.yaml
+      refs:
+        - refs/heads/master
+      environments:
+        - automation
+      events:
+        - workflow_dispatch
+        - repository_dispatch
+        - schedule
+      permissions:
+        contents: write
+    - workflow: .github/workflows/release-python.yaml
+      refs:
+        - refs/heads/master
+      environments:
+        - automation
+      events:
+        - workflow_dispatch
+        - repository_dispatch
+        - schedule
+      permissions:
+        contents: write
+    - workflow: .github/workflows/release-python-playwright.yaml
+      refs:
+        - refs/heads/master
+      environments:
+        - automation
+      events:
+        - workflow_dispatch
+        - repository_dispatch
+        - schedule
+      permissions:
+        contents: write
+    - workflow: .github/workflows/release-python-selenium.yaml
+      refs:
+        - refs/heads/master
+      environments:
+        - automation
+      events:
+        - workflow_dispatch
+        - repository_dispatch
+        - schedule
+      permissions:
+        contents: write
+
+    # Commits the updated Firefox intermediate certificates to master.
+    - workflow: .github/workflows/update-certificates.yaml
+      refs:
+        - refs/heads/master
+      environments:
+        - automation
+      events:
+        - workflow_dispatch
+        - schedule
+      permissions:
+        contents: write
+
+    # crawlee's release starts the Node image builds here (repository_dispatch `build-node-images`).
+    - repository: apify/crawlee
+      workflow: .github/workflows/release.yml
+      refs:
+        - refs/heads/master
+        - refs/heads/*.x
+      environments:
+        - npm
+      events:
+        - workflow_dispatch
+      permissions:
+        contents: write
+
+    # crawlee's @next release on push to master starts the beta Node image builds here.
+    - repository: apify/crawlee
+      workflow: .github/workflows/test-ci.yml
+      refs:
+        - refs/heads/master
+      environments:
+        - npm
+      events:
+        - push
+      permissions:
+        contents: write
+
+    # apify-sdk-python's stable release starts the Python image builds here (repository_dispatch `build-python-images`).
+    - repository: apify/apify-sdk-python
+      workflow: .github/workflows/manual_release_stable.yaml
+      refs:
+        - refs/heads/master
+        - refs/heads/release-v*
+      environments:
+        - automation
+      events:
+        - workflow_dispatch
+      permissions:
+        contents: write
