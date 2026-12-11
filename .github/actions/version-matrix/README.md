@@ -30,6 +30,30 @@ When we build images, we also include a specific runtime version in the tag (as 
 
 When the time comes to bump these, just make a PR, edit those values, and merge it. Next time images get built, the `latest` or `beta` tags will use those new versions for the tag.
 
+## Backfilling older Playwright / Puppeteer versions
+
+The Node + Playwright and Node + Puppeteer workflows only rebuild the last five framework versions. Tags of older versions (e.g. `apify/actor-node-playwright-firefox:24-1.62.1`) keep whatever Node patch release they were last built with, so they miss later security patches.
+
+To rebuild them, run the workflow manually (`workflow_dispatch`) with `release_tag` set to `latest` and the `playwright_versions` / `puppeteer_versions` input set to either:
+
+- a number, for the last N versions (`10`). A bare number is always a count; use `24.x` to select a major version.
+- a semver range (`>=1.58.0 <1.64.0`)
+
+A backfill run:
+
+- builds exactly the selected versions, with the current Apify SDK and Crawlee versions. For the camoufox image, the selection is applied to the Playwright versions camoufox supports.
+- never moves the `:<node>` and `:latest` tags to an older version. Those are only pushed when the newest release is part of the selection.
+- neither reads nor writes the cache state, so it does not affect what the next scheduled run builds.
+- only works with the `latest` release tag, as other release tags move `:<node>-<tag>` for every version built.
+
+GitHub allows at most 256 jobs per matrix (17 Playwright versions, or 85 Puppeteer versions, with three Node versions). A bigger selection fails in the `Generate matrix` step and prints the ranges to run one at a time instead.
+
+To preview a backfill matrix locally:
+
+```sh
+RELEASE_TAG=latest VERSIONS_OVERRIDE='>=1.62.0 <1.64.0' yarn node:playwright | jq -r '.include[] | "\(.["image-name"]) node=\(.["node-version"]) playwright=\(.["playwright-version"]) is-latest=\(.["is-latest"])"'
+```
+
 ## Creating new matrices
 
 The structure for a GitHub Actions matrix is as follows:
