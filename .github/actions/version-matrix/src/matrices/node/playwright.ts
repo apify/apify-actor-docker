@@ -64,6 +64,7 @@ const latestCamoufoxPlaywrightVersion = supportedCamoufoxPlaywrightVersions.at(-
 const certificatesUpdatedAt = await getCertificatesUpdatedAt();
 
 console.error('Playwright versions to build', playwrightVersionsToBuild);
+console.error('Latest playwright version', latestPlaywrightVersion);
 console.error('Latest apify version', latestApifyVersion);
 console.error('Latest crawlee version', latestCrawleeVersion);
 console.error('Latest camoufox version', latestCamoufoxVersion);

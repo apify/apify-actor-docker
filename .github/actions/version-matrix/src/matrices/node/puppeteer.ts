@@ -47,6 +47,7 @@ let latestApifyVersion = apifyVersions.at(-1)!;
 let latestCrawleeVersion = await resolveCrawleeVersionForApify(latestApifyVersion, crawleeVersions);
 
 console.error('Puppeteer versions to build', puppeteerVersionsToBuild);
+console.error('Latest puppeteer version', latestPuppeteerVersion);
 console.error('Latest apify version', latestApifyVersion);
 console.error('Latest crawlee version', latestCrawleeVersion);
 console.error('Node runtime versions', nodeRuntimeVersions);
