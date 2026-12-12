@@ -9,22 +9,45 @@ import {
 import { resolveCrawleeVersionForApify } from '../../shared/crawlee.ts';
 import { fetchPackageVersions } from '../../shared/npm.ts';
 import { fetchNodeRuntimeVersions } from '../../shared/runtime-versions.ts';
+import {
+	assertMatrixFitsJobLimit,
+	assertReleaseTagAllowsVersionOverride,
+	parseVersionOverride,
+	selectVersions,
+} from '../../shared/version-override.ts';
 
 const puppeteerVersions = await fetchPackageVersions('puppeteer');
 const apifyVersions = await fetchPackageVersions('apify');
 const crawleeVersions = await fetchPackageVersions('crawlee');
 const nodeRuntimeVersions = await fetchNodeRuntimeVersions(supportedNodeVersions);
 
-if (!shouldUseLastFive) {
+// A manual backfill of older versions. It rebuilds exactly the requested versions and leaves the cache state alone, so
+// that the next scheduled run still compares against the last regular build.
+const versionOverride = parseVersionOverride(process.env.VERSIONS_OVERRIDE);
+
+if (versionOverride) {
+	assertReleaseTagAllowsVersionOverride(process.env.RELEASE_TAG || 'latest');
+	console.error('Using custom puppeteer versions:', process.env.VERSIONS_OVERRIDE);
+} else if (!shouldUseLastFive) {
 	console.warn('Testing with only the latest version of puppeteer to speed up CI');
 }
 
-const latestFivePuppeteerVersions = puppeteerVersions.slice(shouldUseLastFive ? -5 : -1);
-const latestPuppeteerVersion = latestFivePuppeteerVersions.at(-1)!;
+const puppeteerVersionsToBuild = selectVersions(
+	puppeteerVersions,
+	versionOverride ?? { type: 'count', count: shouldUseLastFive ? 5 : 1 },
+);
+
+if (!puppeteerVersionsToBuild.length) {
+	throw new Error(`No puppeteer version matches "${process.env.VERSIONS_OVERRIDE}"`);
+}
+
+// Always the newest release, even when it is not being built, so that a backfill never moves the `:24` / `:latest` tags
+const latestPuppeteerVersion = puppeteerVersions.at(-1)!;
 let latestApifyVersion = apifyVersions.at(-1)!;
 let latestCrawleeVersion = await resolveCrawleeVersionForApify(latestApifyVersion, crawleeVersions);
 
-console.error('Latest five versions', latestFivePuppeteerVersions);
+console.error('Puppeteer versions to build', puppeteerVersionsToBuild);
+console.error('Latest puppeteer version', latestPuppeteerVersion);
 console.error('Latest apify version', latestApifyVersion);
 console.error('Latest crawlee version', latestCrawleeVersion);
 console.error('Node runtime versions', nodeRuntimeVersions);
@@ -42,14 +65,14 @@ if (process.env.APIFY_VERSION) {
 const cacheParams: CacheValues = {
 	NODE_VERSION: supportedNodeVersions,
 	NODE_RUNTIME_VERSION: nodeRuntimeVersions,
-	PUPPETEER_VERSION: latestFivePuppeteerVersions,
+	PUPPETEER_VERSION: puppeteerVersionsToBuild,
 	APIFY_VERSION: [latestApifyVersion],
 	CRAWLEE_VERSION: [latestCrawleeVersion],
 };
 
 await setParametersForTriggeringUpdateWorkflowOnActorTemplates('node', latestPuppeteerVersion);
 
-if (!(await needsToRunMatrixGeneration('node:puppeteer-chrome', cacheParams))) {
+if (!versionOverride && !(await needsToRunMatrixGeneration('node:puppeteer-chrome', cacheParams))) {
 	console.error('Matrix generation is not needed, exiting.');
 
 	console.log(emptyMatrix);
@@ -70,7 +93,7 @@ const matrix = {
 };
 
 for (const nodeVersion of supportedNodeVersions) {
-	for (const puppeteerVersion of latestFivePuppeteerVersions) {
+	for (const puppeteerVersion of puppeteerVersionsToBuild) {
 		matrix.include.push({
 			'image-name': 'node-puppeteer-chrome',
 			'node-version': nodeVersion,
@@ -83,6 +106,10 @@ for (const nodeVersion of supportedNodeVersions) {
 	}
 }
 
+assertMatrixFitsJobLimit(matrix.include.length, puppeteerVersionsToBuild, supportedNodeVersions.length);
+
 console.log(JSON.stringify(matrix));
 
-await updateCacheState('node:puppeteer-chrome', cacheParams);
+if (!versionOverride) {
+	await updateCacheState('node:puppeteer-chrome', cacheParams);
+}

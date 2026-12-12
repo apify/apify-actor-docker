@@ -20,6 +20,9 @@ on:
         description: "When set to true, always triggers the workflow on actor-templates."
         required: false
         type: boolean
+      puppeteer_versions:
+        description: "Backfill: Puppeteer versions to rebuild instead of the last five. A number (e.g.: 10 for the last ten) or a semver range (e.g.: >=24.30.0 <24.40.0). Requires the latest release tag."
+        required: false
 
   repository_dispatch:
     types:
@@ -40,6 +43,7 @@ env:
   RELEASE_TAG: ${{ github.event.inputs.release_tag || github.event.client_payload.release_tag }}
   APIFY_VERSION: ${{ github.event.inputs.apify_version || github.event.client_payload.apify_version }}
   CRAWLEE_VERSION: ${{ github.event.inputs.crawlee_version || github.event.client_payload.crawlee_version }}
+  VERSIONS_OVERRIDE: ${{ github.event.inputs.puppeteer_versions }}
   SHOULD_USE_LAST_FIVE: ${{ github.event_name != 'pull_request' }}
   SKIP_CACHE_CHECK: ${{ github.event_name == 'pull_request' || github.event.inputs.rebuild_images == 'true' }}
 
@@ -73,7 +77,10 @@ jobs:
 
       - name: Generate matrix
         id: set-matrix
-        run: echo "matrix=$(yarn node:puppeteer)" >> $GITHUB_OUTPUT
+        # Assigned separately from the echo, so that a failing script fails this step
+        run: |
+          matrix="$(yarn node:puppeteer)"
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
         working-directory: ./.github/actions/version-matrix
 
       - name: Print matrix
