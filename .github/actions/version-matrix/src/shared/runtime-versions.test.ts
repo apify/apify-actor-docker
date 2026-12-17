@@ -1,4 +1,4 @@
-import { describe, it } from 'node:test';
+import { afterEach, describe, it, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { valid } from 'semver';
 
@@ -58,6 +58,68 @@ describe('fetchPythonRuntimeVersions', () => {
 	it('throws for a non-existent version cycle', async () => {
 		await assert.rejects(fetchPythonRuntimeVersions(['3.99']), {
 			message: 'No Python release found for version 3.99',
+		});
+	});
+});
+
+describe('runtime versions without published official images', () => {
+	afterEach(() => mock.restoreAll());
+
+	// Serves the upstream version lists and answers Docker Hub tag lookups from `publishedTags`.
+	function mockFetch({ upstream, publishedTags }: { upstream: unknown; publishedTags: string[] }) {
+		mock.method(globalThis, 'fetch', async (input: string | URL | Request) => {
+			const url = input.toString();
+			const tag = url.match(/repositories\/(\w+)\/tags\/(.+)$/);
+
+			if (tag) {
+				return new Response(null, { status: publishedTags.includes(`${tag[1]}:${tag[2]}`) ? 200 : 404 });
+			}
+
+			return Response.json(upstream);
+		});
+	}
+
+	it('falls back to the newest Node.js version with published images', async () => {
+		mockFetch({
+			upstream: [{ version: 'v26.15.1' }, { version: 'v26.15.0' }, { version: 'v26.14.0' }],
+			publishedTags: [
+				'node:26.15.0-alpine',
+				'node:26.15.0-trixie-slim',
+				'node:26.14.0-alpine',
+				'node:26.14.0-trixie-slim',
+			],
+		});
+
+		assert.deepEqual(await fetchNodeRuntimeVersions(['26']), ['26.15.0']);
+	});
+
+	it('requires every Node.js image variant to be published', async () => {
+		mockFetch({
+			upstream: [{ version: 'v26.15.1' }, { version: 'v26.15.0' }],
+			publishedTags: ['node:26.15.1-alpine', 'node:26.15.0-alpine', 'node:26.15.0-trixie-slim'],
+		});
+
+		assert.deepEqual(await fetchNodeRuntimeVersions(['26']), ['26.15.0']);
+	});
+
+	it('falls back to the previous Python patch with published images', async () => {
+		mockFetch({
+			upstream: [{ cycle: '3.13', latest: '3.13.18' }],
+			publishedTags: ['python:3.13.17-slim-trixie'],
+		});
+
+		assert.deepEqual(await fetchPythonRuntimeVersions(['3.13']), ['3.13.17']);
+	});
+
+	it('throws when Docker Hub fails', async () => {
+		mock.method(globalThis, 'fetch', async (input: string | URL | Request) =>
+			input.toString().includes('hub.docker.com')
+				? new Response('rate limited', { status: 429 })
+				: Response.json([{ version: 'v26.15.1' }]),
+		);
+
+		await assert.rejects(fetchNodeRuntimeVersions(['26']), {
+			message: 'Failed to check the node:26.15.1-alpine image on Docker Hub',
 		});
 	});
 });
