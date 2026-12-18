@@ -16,6 +16,7 @@ async function isOfficialImagePublished(repository: string, version: string, var
 		const tag = `${version}-${variant}`;
 		const response = await fetch(
 			`https://hub.docker.com/v2/namespaces/library/repositories/${repository}/tags/${tag}`,
+			{ headers: { 'user-agent': 'apify-actor-docker (+https://github.com/apify/apify-actor-docker)' } },
 		);
 
 		if (response.status === 404) {

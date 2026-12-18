@@ -111,6 +111,20 @@ describe('runtime versions without published official images', () => {
 		assert.deepEqual(await fetchPythonRuntimeVersions(['3.13']), ['3.13.17']);
 	});
 
+	it('identifies itself to Docker Hub', async () => {
+		const userAgents: (string | null)[] = [];
+		mock.method(globalThis, 'fetch', async (input: string | URL | Request, init?: RequestInit) => {
+			if (!input.toString().includes('hub.docker.com')) return Response.json([{ version: 'v26.15.1' }]);
+			userAgents.push(new Headers(init?.headers).get('user-agent'));
+			return new Response(null, { status: 200 });
+		});
+
+		await fetchNodeRuntimeVersions(['26']);
+
+		assert.ok(userAgents.length > 0);
+		for (const userAgent of userAgents) assert.match(userAgent ?? '', /^apify-actor-docker/);
+	});
+
 	it('throws when Docker Hub fails', async () => {
 		mock.method(globalThis, 'fetch', async (input: string | URL | Request) =>
 			input.toString().includes('hub.docker.com')
