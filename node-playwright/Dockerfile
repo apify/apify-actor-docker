@@ -172,4 +172,4 @@ ENTRYPOINT ["/home/myuser/xvfb-entrypoint.sh"]
 # NOTEs:
 # - This needs to be compatible with CLI.
 # - Using CMD instead of ENTRYPOINT, to allow manual overriding
-CMD ["npm", "start", "--silent"]
+CMD ["npm", "start", "--loglevel=error"]
