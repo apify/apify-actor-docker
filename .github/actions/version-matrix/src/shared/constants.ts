@@ -21,16 +21,16 @@ export const latestNodeVersion = '24';
 /**
  * Writes the parameters the release workflow sends to actor-templates as a `repository_dispatch`.
  *
- * `camoufoxModuleVersion` is separate from `moduleVersion` on purpose. Camoufox only supports a subset of the
- * Playwright releases, so its image is built with an older Playwright than the other images in the same matrix - see
- * `resolveCamoufoxPlaywrightVersions`. Sending one version for both would tell actor-templates to pin a camoufox image
- * tag that was never built. It is left unset when the camoufox image is not part of this matrix run, and the workflow
- * skips the camoufox dispatch in that case.
+ * Camoufox and Camoucat module versions are separate from `moduleVersion` on purpose. They support subsets of the
+ * Playwright releases, so their images may be built with older Playwright versions than the other images in the same
+ * matrix. Sending one version for both would tell actor-templates to pin an image tag that was never built. Each is
+ * left unset when its image is not part of this matrix run.
  */
 export async function setParametersForTriggeringUpdateWorkflowOnActorTemplates(
 	runtime: 'python' | 'node',
 	moduleVersion?: string,
 	camoufoxModuleVersion?: string,
+	camoucatModuleVersion?: string,
 ) {
 	let latestRuntimeVersion: string;
 
@@ -47,6 +47,7 @@ export async function setParametersForTriggeringUpdateWorkflowOnActorTemplates(
 		`latest-runtime-version=${latestRuntimeVersion}`,
 		...(moduleVersion ? [`latest-module-version=${moduleVersion}`] : []),
 		...(camoufoxModuleVersion ? [`latest-camoufox-module-version=${camoufoxModuleVersion}`] : []),
+		...(camoucatModuleVersion ? [`latest-camoucat-module-version=${camoucatModuleVersion}`] : []),
 		'',
 	].join('\n');
 
