@@ -5,6 +5,7 @@ import {
 	needsToRunMatrixGeneration,
 	updateCacheState,
 } from '../../shared/cache.ts';
+import { resolveCamoucatPlaywrightVersions } from '../../shared/camoucat.ts';
 import { resolveCamoufoxPlaywrightVersions } from '../../shared/camoufox.ts';
 import {
 	emptyMatrix,
@@ -29,6 +30,7 @@ const playwrightPythonVersionConstraints = [
 
 const playwrightVersions = await fetchPackageVersions('playwright');
 const camoufoxVersions = await fetchPackageVersions('camoufox');
+const camoucatVersions = await fetchPackageVersions('camoucat');
 const pythonRuntimeVersions = await fetchPythonRuntimeVersions(supportedPythonVersions);
 
 if (!shouldUseLastFive) {
@@ -38,6 +40,7 @@ if (!shouldUseLastFive) {
 const latestFivePlaywrightVersions = playwrightVersions.slice(shouldUseLastFive ? -5 : -1);
 const latestPlaywrightVersion = latestFivePlaywrightVersions.at(-1)!;
 const latestCamoufoxVersion = camoufoxVersions.at(-1)!;
+const latestCamoucatVersion = camoucatVersions.at(-1)!;
 
 // Camoufox does not support every Playwright release, so its images are built with the newest Playwright versions it
 // declares support for, picked from all releases instead of just the last five - otherwise the camoufox image would
@@ -47,14 +50,24 @@ const { range: camoufoxPlaywrightRange, versions: supportedCamoufoxPlaywrightVer
 const camoufoxPlaywrightVersions = supportedCamoufoxPlaywrightVersions.slice(shouldUseLastFive ? -5 : -1);
 const latestCamoufoxPlaywrightVersion = camoufoxPlaywrightVersions.at(-1);
 
+const { range: camoucatPlaywrightRange, versions: supportedCamoucatPlaywrightVersions } =
+	await resolveCamoucatPlaywrightVersions(latestCamoucatVersion, playwrightVersions);
+const camoucatPlaywrightVersions = supportedCamoucatPlaywrightVersions.slice(shouldUseLastFive ? -5 : -1);
+const latestCamoucatPlaywrightVersion = camoucatPlaywrightVersions.at(-1);
+
 const certificatesUpdatedAt = await getCertificatesUpdatedAt();
 
 console.error('Last five versions:', latestFivePlaywrightVersions);
 console.error('Latest playwright version:', latestPlaywrightVersion);
 console.error('Latest camoufox version:', latestCamoufoxVersion);
+console.error('Latest camoucat version:', latestCamoucatVersion);
 console.error(
 	`Playwright versions for camoufox (camoufox==${latestCamoufoxVersion} supports ${camoufoxPlaywrightRange ?? 'nothing we could resolve'}):`,
 	camoufoxPlaywrightVersions.length ? camoufoxPlaywrightVersions : '(none, camoufox images will be skipped)',
+);
+console.error(
+	`Playwright versions for camoucat (camoucat==${latestCamoucatVersion} supports ${camoucatPlaywrightRange ?? 'nothing we could resolve'}):`,
+	camoucatPlaywrightVersions.length ? camoucatPlaywrightVersions : '(none, camoucat images will be skipped)',
 );
 console.error('Python runtime versions:', pythonRuntimeVersions);
 console.error('Certificates updated at:', certificatesUpdatedAt || '(not available)');
@@ -65,6 +78,8 @@ const cacheParams: CacheValues = {
 	PLAYWRIGHT_VERSION: latestFivePlaywrightVersions,
 	CAMOUFOX_VERSION: [latestCamoufoxVersion],
 	CAMOUFOX_PLAYWRIGHT_VERSION: camoufoxPlaywrightVersions,
+	CAMOUCAT_VERSION: [latestCamoucatVersion],
+	CAMOUCAT_PLAYWRIGHT_VERSION: camoucatPlaywrightVersions,
 	CERTIFICATES_UPDATED_AT: certificatesUpdatedAt ? [certificatesUpdatedAt] : [],
 };
 
@@ -72,6 +87,7 @@ await setParametersForTriggeringUpdateWorkflowOnActorTemplates(
 	'python',
 	latestPlaywrightVersion,
 	latestCamoufoxPlaywrightVersion,
+	latestCamoucatPlaywrightVersion,
 );
 
 if (!(await needsToRunMatrixGeneration('python:playwright', cacheParams))) {
@@ -88,6 +104,7 @@ const imageNames = [
 	'python-playwright-firefox',
 	'python-playwright-webkit',
 	'python-playwright-camoufox',
+	'python-playwright-camoucat',
 ] as const;
 
 // Images that require Chrome/Chromium cannot be built for arm64 on Linux
@@ -96,6 +113,7 @@ const arm64UnsupportedImages: ReadonlySet<string> = new Set(['python-playwright'
 // Python versions the camoufox image is not built for. Camoufox depends on `zstandard` and `pyyaml`, which publish no
 // wheels for these versions, and the slim base image has no compiler to build them from source.
 const camoufoxUnsupportedPythonVersions: ReadonlySet<string> = new Set(['3.15']);
+const camoucatUnsupportedPythonVersions: ReadonlySet<string> = new Set(['3.10']);
 
 const matrix = {
 	include: [] as {
@@ -103,6 +121,7 @@ const matrix = {
 		'python-version': string;
 		'playwright-version': string;
 		'camoufox-version': string;
+		'camoucat-version': string;
 		'is-latest': 'true' | 'false';
 		'latest-python-version': string;
 		'supports-arm64': 'true' | 'false';
@@ -116,17 +135,28 @@ for (const pythonVersion of supportedPythonVersions) {
 
 	for (const imageName of imageNames) {
 		const isCamoufoxImage = imageName === 'python-playwright-camoufox';
+		const isCamoucatImage = imageName === 'python-playwright-camoucat';
 
 		if (isCamoufoxImage && camoufoxUnsupportedPythonVersions.has(pythonVersion)) {
 			continue;
 		}
 
-		// The camoufox image only supports a subset of the Playwright versions, so it gets its own version list, along
-		// with its own "latest" version - otherwise it would never receive the moving tags (e.g. `:3.14`, `:latest`).
-		const imagePlaywrightVersions = isCamoufoxImage ? camoufoxPlaywrightVersions : latestFivePlaywrightVersions;
+		if (isCamoucatImage && camoucatUnsupportedPythonVersions.has(pythonVersion)) {
+			continue;
+		}
+
+		// These images only support a subset of Playwright versions, so each gets its own version list and "latest"
+		// version - otherwise it would never receive the moving tags once the newest releases are unsupported.
 		const latestImagePlaywrightVersion = isCamoufoxImage
 			? latestCamoufoxPlaywrightVersion
-			: latestPlaywrightVersion;
+			: isCamoucatImage
+				? latestCamoucatPlaywrightVersion
+				: latestPlaywrightVersion;
+		const imagePlaywrightVersions = isCamoufoxImage
+			? camoufoxPlaywrightVersions
+			: isCamoucatImage
+				? camoucatPlaywrightVersions
+				: latestFivePlaywrightVersions;
 
 		for (const playwrightVersion of imagePlaywrightVersions) {
 			if (maybePlaywrightVersionConstraint) {
@@ -140,6 +170,7 @@ for (const pythonVersion of supportedPythonVersions) {
 				'python-version': pythonVersion,
 				'playwright-version': playwrightVersion,
 				'camoufox-version': latestCamoufoxVersion,
+				'camoucat-version': latestCamoucatVersion,
 				'is-latest': playwrightVersion === latestImagePlaywrightVersion ? 'true' : 'false',
 				'latest-python-version': latestPythonVersion,
 				'supports-arm64': arm64UnsupportedImages.has(imageName) ? 'false' : 'true',

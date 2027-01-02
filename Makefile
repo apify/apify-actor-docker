@@ -15,10 +15,11 @@ PYTHON_VERSION ?= 3.14
 PYTHON_PLAYWRIGHT_VERSION = $(subst v,,$(subst -,,$(PLAYWRIGHT_VERSION)))
 PYTHON_SELENIUM_VERSION ?= 4.14.0
 PYTHON_CAMOUFOX_VERSION ?= 0.4.11
+PYTHON_CAMOUCAT_VERSION ?= 0.5.13
 
-ALL_TESTS = test-node test-node-playwright test-node-playwright-chrome test-node-playwright-firefox test-node-playwright-webkit test-node-playwright-camoufox test-node-puppeteer-chrome test-python test-python-playwright test-python-playwright-chrome test-python-playwright-firefox test-python-playwright-webkit test-python-playwright-camoufox test-python-selenium
+ALL_TESTS = test-node test-node-playwright test-node-playwright-chrome test-node-playwright-firefox test-node-playwright-webkit test-node-playwright-camoufox test-node-puppeteer-chrome test-python test-python-playwright test-python-playwright-chrome test-python-playwright-firefox test-python-playwright-webkit test-python-playwright-camoufox test-python-playwright-camoucat test-python-selenium
 ALL_NODE_TESTS = test-node test-node-playwright test-node-playwright-chrome test-node-playwright-firefox test-node-playwright-webkit test-node-playwright-camoufox test-node-puppeteer-chrome
-ALL_PYTHON_TESTS = test-python test-python-playwright test-python-playwright-chrome test-python-playwright-firefox test-python-playwright-webkit test-python-playwright-camoufox test-python-selenium
+ALL_PYTHON_TESTS = test-python test-python-playwright test-python-playwright-chrome test-python-playwright-firefox test-python-playwright-webkit test-python-playwright-camoufox test-python-playwright-camoucat test-python-selenium
 
 # Helper function to copy Firefox certificates to an image folder
 define copy-firefox-certs
@@ -471,6 +472,21 @@ test-python-playwright-camoufox:
 
 	@# Delete docker image
 	docker rmi apify/python-playwright-camoufox:local
+
+test-python-playwright-camoucat:
+	@echo "Building python-playwright-camoucat with Python $(PYTHON_VERSION) (overwrite using PYTHON_VERSION=XX), Playwright $(PYTHON_PLAYWRIGHT_VERSION) and Camoucat $(PYTHON_CAMOUCAT_VERSION)"
+
+	@# Copy Firefox certificates
+	$(call copy-firefox-certs,python-playwright-camoucat)
+
+	docker buildx build --platform linux/amd64 --build-arg PYTHON_VERSION=$(PYTHON_VERSION) --build-arg PLAYWRIGHT_VERSION=$(PYTHON_PLAYWRIGHT_VERSION) --build-arg CAMOUCAT_VERSION=$(PYTHON_CAMOUCAT_VERSION) --file ./python-playwright-camoucat/Dockerfile --tag apify/python-playwright-camoucat:local --load ./python-playwright-camoucat
+	docker run --rm -it --platform linux/amd64 apify/python-playwright-camoucat:local
+
+	@# Cleanup certificates
+	$(call cleanup-firefox-certs,python-playwright-camoucat)
+
+	@# Delete docker image
+	docker rmi apify/python-playwright-camoucat:local
 
 test-python-selenium:
 	@echo "Building python-selenium with version $(PYTHON_VERSION) (overwrite using PYTHON_VERSION=XX)"
